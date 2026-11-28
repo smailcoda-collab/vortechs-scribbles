@@ -1,172 +1,262 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>vorTechS ScribbleS — Graffiti Rap Studio</title>
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-lockup">
-          <h1>vorTechS ScribbleS</h1>
-          <span class="graffiti-smails">Biggie SMAILS</span>
-        </div>
-        <span class="tag">GRAFFITI BAR &amp; SYLLABLE LAB</span>
-      </div>
+const DB_NAME = "vortechs_scribbles_db";
+const DB_VERSION = 1;
+const STORE_NAME = "takes";
 
-      <div class="header-actions">
-        <div class="track-meter" id="trackMeter">0 active bars · 0 total syl</div>
-        <a
-          class="spotify-link-btn"
-          id="spotifyHeaderLink"
-          href="https://open.spotify.com/search/BiggieSmails"
-          target="_blank"
-          rel="noopener noreferrer"
-        >Spotify: Biggie SMAILS</a>
-      </div>
+const recordBtn = document.getElementById("recordBtn");
+const stopBtn = document.getElementById("stopBtn");
+const saveTakeBtn = document.getElementById("saveTakeBtn");
+const resetBtn = document.getElementById("resetBtn");
+const clearVaultBtn = document.getElementById("clearVaultBtn");
+const recStatus = document.getElementById("recStatus");
+const recTimer = document.getElementById("recTimer");
+const micPlayback = document.getElementById("micPlayback");
+const savedTakesList = document.getElementById("savedTakesList");
 
-      <div class="tempo-box">
-        <span class="beat-led" id="beatLed" title="Beat indicator"></span>
-        <span class="measure-badge" id="measureBadge">Measure 1 · Beat 1/4</span>
-        <label for="bpmInput">BPM</label>
-        <input type="number" id="bpmInput" min="50" max="200" value="92" />
-        <button class="btn btn-lime" id="metronomeBtn" type="button">Play Click</button>
-        <button class="btn btn-ghost btn-sm" id="visualFlashBtn" type="button">Visual Flash: Off</button>
-        <button class="btn btn-yellow" id="tapBtn" type="button">Tap Tempo</button>
-      </div>
-    </header>
+let mediaRecorder = null;
+let audioChunks = [];
+let currentBlob = null;
+let currentPreviewUrl = null;
+let timerInterval = null;
+let secondsElapsed = 0;
+let activeObjectUrls = [];
 
-    <div class="main-grid">
-      <section class="panel">
-        <div class="add-bar">
-          <button class="btn" type="button" onclick="addSection('Verse')">+ Add Verse</button>
-          <button class="btn btn-yellow" type="button" onclick="addSection('Hook')">+ Add Hook</button>
-          <button class="btn btn-pink" type="button" onclick="addSection('Chorus')">+ Add Chorus</button>
-          <button class="btn btn-purple" type="button" onclick="autofillAllBlocks()">Autofill From Last Rhyme</button>
-          <button class="btn btn-ghost" type="button" onclick="copyAllLyrics()">Copy All Bars</button>
-          <button class="btn btn-orange" type="button" onclick="resetVHC()">Reset VHC</button>
-        </div>
+function formatTime(totalSec) {
+  const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const secs = String(totalSec % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
 
-        <div class="studio-tools-bar">
-          <button class="btn btn-ghost btn-sm" type="button" onclick="undoEdit()">Undo</button>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="redoEdit()">Redo</button>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="wrapSelection('**', '**')">Bold</button>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="wrapSelection('*', '*')">Italic</button>
-          <label for="rhymeTargetMode">Rhyme Scan:</label>
-          <select id="rhymeTargetMode" onchange="renderSections()">
-            <option value="all">All Words</option>
-            <option value="end">End-of-Line Only</option>
-          </select>
-          <label for="rhymeScopeMode">Scope:</label>
-          <select id="rhymeScopeMode" onchange="renderSections()">
-            <option value="section">Per Section</option>
-            <option value="track">Whole Song</option>
-          </select>
-          <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-            <input type="checkbox" id="flagRepeatsToggle" onchange="renderSections()" />
-            Flag Repeats
-          </label>
-        </div>
+function openVaultDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
 
-        <div class="sections-list" id="sectionsList"></div>
+async function addTakeToVault(blob) {
+  const db = await openVaultDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const ext = blob.type.includes("mp4") ? "mp4" : "webm";
+    const stamp = new Date().toLocaleString();
+    const record = {
+      name: `Take — ${stamp}`,
+      createdAt: stamp,
+      mimeType: blob.type || "audio/webm",
+      ext,
+      blob
+    };
+    const req = store.add(record);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
 
-        <div class="scratchpad-box">
-          <label for="trackScratchpad">Track Scratchpad (Alternate Bars &amp; Ideas)</label>
-          <textarea
-            id="trackScratchpad"
-            placeholder="Jot down backup punchlines, flow notes, or alternate hooks here..."
-            oninput="pushHistorySnapshot()"
-          ></textarea>
-        </div>
+async function getAllTakesFromVault() {
+  const db = await openVaultDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result.reverse());
+    req.onerror = () => reject(req.error);
+  });
+}
 
-        <div class="status-note" id="saveStatus">Session-only mode: data is cleared when the page refreshes.</div>
-      </section>
+async function deleteTakeFromVault(id) {
+  const db = await openVaultDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
 
-      <div class="side-stack">
-        <section class="panel">
-          <h2>Beat Deck, Mic &amp; Spotify</h2>
-          <div class="audio-dropzone" id="audioDropzone" role="button" tabindex="0" aria-label="Click or drag and drop a song file">
-            <p>Click here or drag &amp; drop a song file (MP3, WAV, OGG, M4A) to play</p>
-            <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm" style="display:none;" />
-            <button class="btn btn-sm" id="chooseAudioBtn" type="button">Open Song File</button>
-          </div>
-          <div class="audio-file-name" id="audioFileName">No song loaded</div>
-          <audio class="deck-audio" id="beatPlayer" controls></audio>
+async function clearAllTakesFromVault() {
+  const db = await openVaultDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
 
-          <div class="mic-box">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:0.86rem;color:var(--spray-pink);">Mic Recorder (Hear Yourself Rap)</strong>
-              <span class="mic-timer" id="micTimer">00:00</span>
-            </div>
-            <div class="mic-controls">
-              <button class="btn btn-pink btn-sm" id="recordMicBtn" type="button">Record Mic</button>
-              <button class="btn btn-ghost btn-sm" id="stopMicBtn" type="button" disabled>Stop &amp; Load Take</button>
-            </div>
-            <div class="status-note" id="micStatus">Ready to record. Hit Record Mic, rap over your beat, then hit Stop &amp; Load Take to play it back.</div>
-            <audio class="deck-audio" id="micPlayback" controls></audio>
-          </div>
+function revokeVaultUrls() {
+  activeObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+  activeObjectUrls = [];
+}
 
-          <div class="spotify-box">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:0.86rem;color:var(--spray-lime);">Biggie SMAILS Spotify Link</strong>
-              <a
-                class="spotify-link-btn"
-                id="spotifyCardLink"
-                href="https://open.spotify.com/search/BiggieSmails"
-                target="_blank"
-                rel="noopener noreferrer"
-                style="padding:5px 10px;font-size:0.76rem;"
-              >Open on Spotify</a>
-            </div>
-            <div class="spotify-row">
-              <input
-                type="text"
-                id="spotifyUrlInput"
-                placeholder="Paste direct open.spotify.com/artist/... or /user/... link"
-                oninput="updateSpotifyLink(this.value)"
-              />
-            </div>
-            <div class="status-note" id="spotifyLinkStatus">Defaulting to Spotify search for Biggie SMAILS; paste a direct Spotify URL above to lock it in for this session.</div>
-          </div>
-        </section>
+async function renderSavedTakes() {
+  revokeVaultUrls();
+  savedTakesList.innerHTML = "";
+  const takes = await getAllTakesFromVault();
 
-        <aside class="panel word-lab">
-          <h2>Rhyme, Synonym &amp; Definition Lab</h2>
-          <div class="lookup-row">
-            <input
-              type="text"
-              id="wordInput"
-              placeholder="Type a word (e.g. cold, grind, rhyme, night)..."
-              onkeydown="if (event.key === 'Enter') runLookup('rhyme')"
-            />
-          </div>
-          <div class="lookup-actions">
-            <button class="btn btn-pink" type="button" onclick="runLookup('syn')">Synonym</button>
-            <button class="btn" type="button" onclick="runLookup('rhyme')">Rhyme</button>
-            <button class="btn btn-yellow" type="button" onclick="runLookup('near')">Sound Alike</button>
-            <button class="btn btn-lime" type="button" onclick="runLookup('def')">Define</button>
-          </div>
-          <div class="filter-row">
-            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-              <input type="checkbox" id="commonWordsFilter" checked onchange="if (lastLookupMode) runLookup(lastLookupMode)" />
-              Common words only
-            </label>
-          </div>
-          <div class="results-box" id="resultsBox">
-            <div class="status-note">Type a word and hit Synonym, Rhyme, Sound Alike, or Define. Click a word chip to insert into your active box and copy.</div>
-          </div>
+  if (!takes.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-msg";
+    empty.textContent = "No saved recordings yet. Record a take and click Save to Vault.";
+    savedTakesList.appendChild(empty);
+    return;
+  }
 
-          <div class="export-area">
-            <button class="btn btn-ghost" type="button" onclick="downloadTxt()">Export .TXT</button>
-          </div>
-        </aside>
-      </div>
-    </div>
-  </div>
+  takes.forEach((take, idx) => {
+    const url = URL.createObjectURL(take.blob);
+    activeObjectUrls.push(url);
 
-  <script src="app.js"></script>
-</body>
-</html>
+    const li = document.createElement("li");
+    li.className = "take-item";
+
+    const meta = document.createElement("div");
+    meta.className = "take-meta";
+
+    const title = document.createElement("span");
+    title.className = "take-title";
+    title.textContent = `#${takes.length - idx} • ${take.createdAt}`;
+
+    const typeLabel = document.createElement("span");
+    typeLabel.textContent = take.ext.toUpperCase();
+
+    meta.append(title, typeLabel);
+
+    const player = document.createElement("audio");
+    player.controls = true;
+    player.src = url;
+
+    const actions = document.createElement("div");
+    actions.className = "take-actions";
+
+    const downloadLink = document.createElement("a");
+    downloadLink.href = url;
+    downloadLink.download = `vortechs-take-${take.id}.${take.ext}`;
+    downloadLink.className = "btn btn-small btn-secondary";
+    downloadLink.textContent = "Download File";
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn btn-small btn-danger";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", async () => {
+      await deleteTakeFromVault(take.id);
+      await renderSavedTakes();
+    });
+
+    actions.append(downloadLink, delBtn);
+    li.append(meta, player, actions);
+    savedTakesList.appendChild(li);
+  });
+}
+
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+function clearCurrentTake() {
+  stopTimer();
+  secondsElapsed = 0;
+  recTimer.textContent = "00:00";
+  audioChunks = [];
+  currentBlob = null;
+
+  if (currentPreviewUrl) {
+    URL.revokeObjectURL(currentPreviewUrl);
+    currentPreviewUrl = null;
+  }
+
+  micPlayback.pause();
+  micPlayback.removeAttribute("src");
+  micPlayback.load();
+
+  saveTakeBtn.disabled = true;
+  stopBtn.disabled = true;
+  recordBtn.disabled = false;
+  recStatus.textContent = "Ready";
+}
+
+recordBtn.addEventListener("click", async () => {
+  try {
+    clearCurrentTake();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        audioChunks.push(event.data);
+      }
+    };
+
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      const mimeType = mediaRecorder.mimeType || "audio/webm";
+      currentBlob = new Blob(audioChunks, { type: mimeType });
+      currentPreviewUrl = URL.createObjectURL(currentBlob);
+      micPlayback.src = currentPreviewUrl;
+      saveTakeBtn.disabled = false;
+      recStatus.textContent = "Take loaded";
+    };
+
+    audioChunks = [];
+    mediaRecorder.start();
+    secondsElapsed = 0;
+    recTimer.textContent = "00:00";
+    timerInterval = setInterval(() => {
+      secondsElapsed += 1;
+      recTimer.textContent = formatTime(secondsElapsed);
+    }, 1000);
+
+    recordBtn.disabled = true;
+    stopBtn.disabled = false;
+    recStatus.textContent = "Recording...";
+  } catch (err) {
+    recStatus.textContent = `Mic error: ${err.message || err}`;
+  }
+});
+
+stopBtn.addEventListener("click", () => {
+  stopTimer();
+  stopBtn.disabled = true;
+  recordBtn.disabled = false;
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    mediaRecorder.stop();
+  }
+});
+
+saveTakeBtn.addEventListener("click", async () => {
+  if (!currentBlob) return;
+  await addTakeToVault(currentBlob);
+  saveTakeBtn.disabled = true;
+  recStatus.textContent = "Saved to Vault";
+  await renderSavedTakes();
+});
+
+resetBtn.addEventListener("click", () => {
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    mediaRecorder.onstop = () => {
+      mediaRecorder.stream.getTracks().forEach((track) => track.stop());
+    };
+    mediaRecorder.stop();
+  }
+  clearCurrentTake();
+  recStatus.textContent = "Reset";
+});
+
+clearVaultBtn.addEventListener("click", async () => {
+  await clearAllTakesFromVault();
+  await renderSavedTakes();
+});
+
+renderSavedTakes();

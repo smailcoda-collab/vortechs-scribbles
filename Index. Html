@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vorTechS ScribbleS — Graffiti Rap Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-lockup">
+          <h1>vorTechS ScribbleS</h1>
+          <span class="graffiti-smails">Biggie SMAILS</span>
+        </div>
+        <span class="tag">GRAFFITI BAR &amp; SYLLABLE LAB</span>
+      </div>
+
+      <div class="header-actions">
+        <div class="track-meter" id="trackMeter">0 active bars · 0 total syl</div>
+        <a
+          class="spotify-link-btn"
+          id="spotifyHeaderLink"
+          href="https://open.spotify.com/search/BiggieSmails"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Spotify: Biggie SMAILS</a>
+      </div>
+
+      <div class="tempo-box">
+        <span class="beat-led" id="beatLed" title="Beat indicator"></span>
+        <span class="measure-badge" id="measureBadge">Measure 1 · Beat 1/4</span>
+        <label for="bpmInput">BPM</label>
+        <input type="number" id="bpmInput" min="50" max="200" value="92" />
+        <button class="btn btn-lime" id="metronomeBtn" type="button">Play Click</button>
+        <button class="btn btn-ghost btn-sm" id="visualFlashBtn" type="button">Visual Flash: Off</button>
+        <button class="btn btn-yellow" id="tapBtn" type="button">Tap Tempo</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <section class="panel">
+        <div class="add-bar">
+          <button class="btn" type="button" onclick="addSection('Verse')">+ Add Verse</button>
+          <button class="btn btn-yellow" type="button" onclick="addSection('Hook')">+ Add Hook</button>
+          <button class="btn btn-pink" type="button" onclick="addSection('Chorus')">+ Add Chorus</button>
+          <button class="btn btn-purple" type="button" onclick="autofillAllBlocks()">Autofill From Last Rhyme</button>
+          <button class="btn btn-ghost" type="button" onclick="copyAllLyrics()">Copy All Bars</button>
+          <button class="btn btn-orange" type="button" onclick="resetVHC()">Reset VHC</button>
+        </div>
+
+        <div class="studio-tools-bar">
+          <button class="btn btn-ghost btn-sm" type="button" onclick="undoEdit()">Undo</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="redoEdit()">Redo</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="wrapSelection('**', '**')">Bold</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="wrapSelection('*', '*')">Italic</button>
+          <label for="rhymeTargetMode">Rhyme Scan:</label>
+          <select id="rhymeTargetMode" onchange="renderSections()">
+            <option value="all">All Words</option>
+            <option value="end">End-of-Line Only</option>
+          </select>
+          <label for="rhymeScopeMode">Scope:</label>
+          <select id="rhymeScopeMode" onchange="renderSections()">
+            <option value="section">Per Section</option>
+            <option value="track">Whole Song</option>
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="flagRepeatsToggle" onchange="renderSections()" />
+            Flag Repeats
+          </label>
+        </div>
+
+        <div class="sections-list" id="sectionsList"></div>
+
+        <div class="scratchpad-box">
+          <label for="trackScratchpad">Track Scratchpad (Alternate Bars &amp; Ideas)</label>
+          <textarea
+            id="trackScratchpad"
+            placeholder="Jot down backup punchlines, flow notes, or alternate hooks here..."
+            oninput="pushHistorySnapshot()"
+          ></textarea>
+        </div>
+
+        <div class="status-note" id="saveStatus">Session-only mode: data is cleared when the page refreshes.</div>
+      </section>
+
+      <div class="side-stack">
+        <section class="panel">
+          <h2>Beat Deck, Mic &amp; Spotify</h2>
+          <div class="audio-dropzone" id="audioDropzone" role="button" tabindex="0" aria-label="Click or drag and drop a song file">
+            <p>Click here or drag &amp; drop a song file (MP3, WAV, OGG, M4A) to play</p>
+            <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm" style="display:none;" />
+            <button class="btn btn-sm" id="chooseAudioBtn" type="button">Open Song File</button>
+          </div>
+          <div class="audio-file-name" id="audioFileName">No song loaded</div>
+          <audio class="deck-audio" id="beatPlayer" controls></audio>
+
+          <div class="mic-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:0.86rem;color:var(--spray-pink);">Mic Recorder (Hear Yourself Rap)</strong>
+              <span class="mic-timer" id="micTimer">00:00</span>
+            </div>
+            <div class="mic-controls">
+              <button class="btn btn-pink btn-sm" id="recordMicBtn" type="button">Record Mic</button>
+              <button class="btn btn-ghost btn-sm" id="stopMicBtn" type="button" disabled>Stop &amp; Load Take</button>
+            </div>
+            <div class="status-note" id="micStatus">Ready to record. Hit Record Mic, rap over your beat, then hit Stop &amp; Load Take to play it back.</div>
+            <audio class="deck-audio" id="micPlayback" controls></audio>
+          </div>
+
+          <div class="spotify-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:0.86rem;color:var(--spray-lime);">Biggie SMAILS Spotify Link</strong>
+              <a
+                class="spotify-link-btn"
+                id="spotifyCardLink"
+                href="https://open.spotify.com/search/BiggieSmails"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="padding:5px 10px;font-size:0.76rem;"
+              >Open on Spotify</a>
+            </div>
+            <div class="spotify-row">
+              <input
+                type="text"
+                id="spotifyUrlInput"
+                placeholder="Paste direct open.spotify.com/artist/... or /user/... link"
+                oninput="updateSpotifyLink(this.value)"
+              />
+            </div>
+            <div class="status-note" id="spotifyLinkStatus">Defaulting to Spotify search for Biggie SMAILS; paste a direct Spotify URL above to lock it in for this session.</div>
+          </div>
+        </section>
+
+        <aside class="panel word-lab">
+          <h2>Rhyme, Synonym &amp; Definition Lab</h2>
+          <div class="lookup-row">
+            <input
+              type="text"
+              id="wordInput"
+              placeholder="Type a word (e.g. cold, grind, rhyme, night)..."
+              onkeydown="if (event.key === 'Enter') runLookup('rhyme')"
+            />
+          </div>
+          <div class="lookup-actions">
+            <button class="btn btn-pink" type="button" onclick="runLookup('syn')">Synonym</button>
+            <button class="btn" type="button" onclick="runLookup('rhyme')">Rhyme</button>
+            <button class="btn btn-yellow" type="button" onclick="runLookup('near')">Sound Alike</button>
+            <button class="btn btn-lime" type="button" onclick="runLookup('def')">Define</button>
+          </div>
+          <div class="filter-row">
+            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="commonWordsFilter" checked onchange="if (lastLookupMode) runLookup(lastLookupMode)" />
+              Common words only
+            </label>
+          </div>
+          <div class="results-box" id="resultsBox">
+            <div class="status-note">Type a word and hit Synonym, Rhyme, Sound Alike, or Define. Click a word chip to insert into your active box and copy.</div>
+          </div>
+
+          <div class="export-area">
+            <button class="btn btn-ghost" type="button" onclick="downloadTxt()">Export .TXT</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

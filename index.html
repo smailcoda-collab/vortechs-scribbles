@@ -1,262 +1,46 @@
-const DB_NAME = "vortechs_scribbles_db";
-const DB_VERSION = 1;
-const STORE_NAME = "takes";
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vorTechS ScribbleS — Biggie SMAILS Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="studio">
+    <header class="studio-header">
+      <h1>vorTechS ScribbleS</h1>
+      <p class="subtitle">Biggie SMAILS Graffiti Rap Studio</p>
+    </header>
 
-const recordBtn = document.getElementById("recordBtn");
-const stopBtn = document.getElementById("stopBtn");
-const saveTakeBtn = document.getElementById("saveTakeBtn");
-const resetBtn = document.getElementById("resetBtn");
-const clearVaultBtn = document.getElementById("clearVaultBtn");
-const recStatus = document.getElementById("recStatus");
-const recTimer = document.getElementById("recTimer");
-const micPlayback = document.getElementById("micPlayback");
-const savedTakesList = document.getElementById("savedTakesList");
+    <section class="booth" aria-label="Recording Booth">
+      <div class="status-row">
+        <span id="recStatus" class="status">Ready</span>
+        <span id="recTimer" class="timer">00:00</span>
+      </div>
 
-let mediaRecorder = null;
-let audioChunks = [];
-let currentBlob = null;
-let currentPreviewUrl = null;
-let timerInterval = null;
-let secondsElapsed = 0;
-let activeObjectUrls = [];
+      <div class="controls">
+        <button id="recordBtn" type="button" class="btn btn-primary">Record Mic</button>
+        <button id="stopBtn" type="button" class="btn btn-secondary" disabled>Stop &amp; Load Take</button>
+        <button id="saveTakeBtn" type="button" class="btn btn-accent" disabled>Save to Vault</button>
+        <button id="resetBtn" type="button" class="btn btn-danger">Clear / Reset</button>
+      </div>
 
-function formatTime(totalSec) {
-  const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
-  const secs = String(totalSec % 60).padStart(2, "0");
-  return `${mins}:${secs}`;
-}
+      <div class="playback-box">
+        <label for="micPlayback">Current Take Preview</label>
+        <audio id="micPlayback" controls></audio>
+      </div>
+    </section>
 
-function openVaultDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+    <section class="vault" aria-label="Saved Recorded Files">
+      <div class="vault-header">
+        <h2>Saved Recorded Takes</h2>
+        <button id="clearVaultBtn" type="button" class="btn btn-small btn-danger">Clear All Saved</button>
+      </div>
+      <ul id="savedTakesList" class="takes-list"></ul>
+    </section>
+  </main>
 
-async function addTakeToVault(blob) {
-  const db = await openVaultDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    const store = tx.objectStore(STORE_NAME);
-    const ext = blob.type.includes("mp4") ? "mp4" : "webm";
-    const stamp = new Date().toLocaleString();
-    const record = {
-      name: `Take — ${stamp}`,
-      createdAt: stamp,
-      mimeType: blob.type || "audio/webm",
-      ext,
-      blob
-    };
-    const req = store.add(record);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function getAllTakesFromVault() {
-  const db = await openVaultDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readonly");
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.getAll();
-    req.onsuccess = () => resolve(req.result.reverse());
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function deleteTakeFromVault(id) {
-  const db = await openVaultDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function clearAllTakesFromVault() {
-  const db = await openVaultDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.clear();
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function revokeVaultUrls() {
-  activeObjectUrls.forEach((url) => URL.revokeObjectURL(url));
-  activeObjectUrls = [];
-}
-
-async function renderSavedTakes() {
-  revokeVaultUrls();
-  savedTakesList.innerHTML = "";
-  const takes = await getAllTakesFromVault();
-
-  if (!takes.length) {
-    const empty = document.createElement("p");
-    empty.className = "empty-msg";
-    empty.textContent = "No saved recordings yet. Record a take and click Save to Vault.";
-    savedTakesList.appendChild(empty);
-    return;
-  }
-
-  takes.forEach((take, idx) => {
-    const url = URL.createObjectURL(take.blob);
-    activeObjectUrls.push(url);
-
-    const li = document.createElement("li");
-    li.className = "take-item";
-
-    const meta = document.createElement("div");
-    meta.className = "take-meta";
-
-    const title = document.createElement("span");
-    title.className = "take-title";
-    title.textContent = `#${takes.length - idx} • ${take.createdAt}`;
-
-    const typeLabel = document.createElement("span");
-    typeLabel.textContent = take.ext.toUpperCase();
-
-    meta.append(title, typeLabel);
-
-    const player = document.createElement("audio");
-    player.controls = true;
-    player.src = url;
-
-    const actions = document.createElement("div");
-    actions.className = "take-actions";
-
-    const downloadLink = document.createElement("a");
-    downloadLink.href = url;
-    downloadLink.download = `vortechs-take-${take.id}.${take.ext}`;
-    downloadLink.className = "btn btn-small btn-secondary";
-    downloadLink.textContent = "Download File";
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "btn btn-small btn-danger";
-    delBtn.textContent = "Delete";
-    delBtn.addEventListener("click", async () => {
-      await deleteTakeFromVault(take.id);
-      await renderSavedTakes();
-    });
-
-    actions.append(downloadLink, delBtn);
-    li.append(meta, player, actions);
-    savedTakesList.appendChild(li);
-  });
-}
-
-function stopTimer() {
-  if (timerInterval) {
-    clearInterval(timerInterval);
-    timerInterval = null;
-  }
-}
-
-function clearCurrentTake() {
-  stopTimer();
-  secondsElapsed = 0;
-  recTimer.textContent = "00:00";
-  audioChunks = [];
-  currentBlob = null;
-
-  if (currentPreviewUrl) {
-    URL.revokeObjectURL(currentPreviewUrl);
-    currentPreviewUrl = null;
-  }
-
-  micPlayback.pause();
-  micPlayback.removeAttribute("src");
-  micPlayback.load();
-
-  saveTakeBtn.disabled = true;
-  stopBtn.disabled = true;
-  recordBtn.disabled = false;
-  recStatus.textContent = "Ready";
-}
-
-recordBtn.addEventListener("click", async () => {
-  try {
-    clearCurrentTake();
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    mediaRecorder = new MediaRecorder(stream);
-
-    mediaRecorder.ondataavailable = (event) => {
-      if (event.data && event.data.size > 0) {
-        audioChunks.push(event.data);
-      }
-    };
-
-    mediaRecorder.onstop = () => {
-      stream.getTracks().forEach((track) => track.stop());
-      const mimeType = mediaRecorder.mimeType || "audio/webm";
-      currentBlob = new Blob(audioChunks, { type: mimeType });
-      currentPreviewUrl = URL.createObjectURL(currentBlob);
-      micPlayback.src = currentPreviewUrl;
-      saveTakeBtn.disabled = false;
-      recStatus.textContent = "Take loaded";
-    };
-
-    audioChunks = [];
-    mediaRecorder.start();
-    secondsElapsed = 0;
-    recTimer.textContent = "00:00";
-    timerInterval = setInterval(() => {
-      secondsElapsed += 1;
-      recTimer.textContent = formatTime(secondsElapsed);
-    }, 1000);
-
-    recordBtn.disabled = true;
-    stopBtn.disabled = false;
-    recStatus.textContent = "Recording...";
-  } catch (err) {
-    recStatus.textContent = `Mic error: ${err.message || err}`;
-  }
-});
-
-stopBtn.addEventListener("click", () => {
-  stopTimer();
-  stopBtn.disabled = true;
-  recordBtn.disabled = false;
-  if (mediaRecorder && mediaRecorder.state !== "inactive") {
-    mediaRecorder.stop();
-  }
-});
-
-saveTakeBtn.addEventListener("click", async () => {
-  if (!currentBlob) return;
-  await addTakeToVault(currentBlob);
-  saveTakeBtn.disabled = true;
-  recStatus.textContent = "Saved to Vault";
-  await renderSavedTakes();
-});
-
-resetBtn.addEventListener("click", () => {
-  if (mediaRecorder && mediaRecorder.state !== "inactive") {
-    mediaRecorder.onstop = () => {
-      mediaRecorder.stream.getTracks().forEach((track) => track.stop());
-    };
-    mediaRecorder.stop();
-  }
-  clearCurrentTake();
-  recStatus.textContent = "Reset";
-});
-
-clearVaultBtn.addEventListener("click", async () => {
-  await clearAllTakesFromVault();
-  await renderSavedTakes();
-});
-
-renderSavedTakes();
+  <script src="app.js"></script>
+</body>
+</html>

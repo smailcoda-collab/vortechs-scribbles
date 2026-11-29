@@ -48,10 +48,9 @@
             id="songTitleInput"
             value="Untitled Track"
             placeholder="Enter song title..."
-            oninput="scheduleHistorySnapshot()"
           />
-          <button class="btn btn-lime btn-sm" type="button" onclick="saveCurrentSongToShelf()">Save Song</button>
-          <button class="btn btn-sm" type="button" onclick="startNewSong()">New Song</button>
+          <button class="btn btn-lime btn-sm" id="saveSongBtn" type="button">Save Song</button>
+          <button class="btn btn-sm" id="newSongBtn" type="button">New Song</button>
         </div>
 
         <div id="savedSongsPanel" class="saved-songs-panel">
@@ -64,31 +63,31 @@
         </div>
 
         <div class="add-bar">
-          <button class="btn" type="button" onclick="addSection('Verse')">+ Add Verse</button>
-          <button class="btn btn-yellow" type="button" onclick="addSection('Hook')">+ Add Hook</button>
-          <button class="btn btn-pink" type="button" onclick="addSection('Chorus')">+ Add Chorus</button>
-          <button class="btn btn-purple" type="button" onclick="autofillAllBlocks()">Autofill From Last Rhyme</button>
-          <button class="btn btn-ghost" type="button" onclick="copyAllLyrics()">Copy All Bars</button>
-          <button class="btn btn-orange" type="button" onclick="resetVHC()">Reset VHC</button>
+          <button class="btn" id="addVerseBtn" type="button">+ Add Verse</button>
+          <button class="btn btn-yellow" id="addHookBtn" type="button">+ Add Hook</button>
+          <button class="btn btn-pink" id="addChorusBtn" type="button">+ Add Chorus</button>
+          <button class="btn btn-purple" id="autofillAllBtn" type="button">Autofill From Last Rhyme</button>
+          <button class="btn btn-ghost" id="copyAllBtn" type="button">Copy All Bars</button>
+          <button class="btn btn-orange" id="resetVhcBtn" type="button">Reset VHC</button>
         </div>
 
         <div class="studio-tools-bar">
-          <button class="btn btn-ghost btn-sm" type="button" onclick="undoEdit()">Undo</button>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="redoEdit()">Redo</button>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="wrapSelection('**', '**')">Bold</button>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="wrapSelection('*', '*')">Italic</button>
+          <button class="btn btn-ghost btn-sm" id="undoBtn" type="button">Undo</button>
+          <button class="btn btn-ghost btn-sm" id="redoBtn" type="button">Redo</button>
+          <button class="btn btn-ghost btn-sm" id="boldBtn" type="button">Bold</button>
+          <button class="btn btn-ghost btn-sm" id="italicBtn" type="button">Italic</button>
           <label for="rhymeTargetMode">Rhyme Scan:</label>
-          <select id="rhymeTargetMode" onchange="renderSections()">
+          <select id="rhymeTargetMode">
             <option value="all">All Words</option>
             <option value="end">End-of-Line Only</option>
           </select>
           <label for="rhymeScopeMode">Scope:</label>
-          <select id="rhymeScopeMode" onchange="renderSections()">
+          <select id="rhymeScopeMode">
             <option value="section">Per Section</option>
             <option value="track">Whole Song</option>
           </select>
           <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-            <input type="checkbox" id="flagRepeatsToggle" onchange="renderSections()" />
+            <input type="checkbox" id="flagRepeatsToggle" />
             Flag Repeats
           </label>
         </div>
@@ -100,7 +99,6 @@
           <textarea
             id="trackScratchpad"
             placeholder="Jot down backup punchlines, flow notes, or alternate hooks here..."
-            oninput="scheduleHistorySnapshot()"
           ></textarea>
         </div>
 
@@ -126,8 +124,8 @@
             <div class="mic-controls">
               <button class="btn btn-pink btn-sm" id="recordMicBtn" type="button">Record Mic</button>
               <button class="btn btn-ghost btn-sm" id="stopMicBtn" type="button" disabled>Stop &amp; Load Take</button>
-              <button class="btn btn-lime btn-sm" id="saveTakeVaultBtn" type="button" onclick="saveRecordedTakeToVault()">Save Take to Vault</button>
-              <button class="btn btn-ghost btn-sm" id="clearTakeResetBtn" type="button" onclick="clearRecorderAndTake()">Clear / Reset Take</button>
+              <button class="btn btn-lime btn-sm" id="saveTakeVaultBtn" type="button">Save Take to Vault</button>
+              <button class="btn btn-ghost btn-sm" id="clearTakeResetBtn" type="button">Clear / Reset Take</button>
             </div>
             <div class="status-note" id="micStatus">Ready to record. Hit Record Mic, rap over your beat, then hit Stop &amp; Load Take.</div>
             <audio class="deck-audio" id="micPlayback" controls></audio>
@@ -135,7 +133,7 @@
             <div id="vaultContainer" class="vault-container">
               <div class="vault-header">
                 <strong>Saved Recorded Takes (Vault)</strong>
-                <button class="btn btn-danger btn-sm" id="clearVaultTakesBtn" type="button" onclick="clearSavedTakesVault()">Clear Vault</button>
+                <button class="btn btn-danger btn-sm" id="clearVaultTakesBtn" type="button">Clear Vault</button>
               </div>
               <div id="savedTakesList" class="saved-takes-list"></div>
             </div>
@@ -158,7 +156,6 @@
                 type="text"
                 id="spotifyUrlInput"
                 placeholder="Paste direct open.spotify.com/artist/... or /user/... link"
-                oninput="updateSpotifyLink(this.value)"
               />
             </div>
             <div class="status-note" id="spotifyLinkStatus">Defaulting to Spotify search for Biggie SMAILS; paste a direct Spotify URL above to lock it in for this session.</div>
@@ -172,18 +169,17 @@
               type="text"
               id="wordInput"
               placeholder="Type a word (e.g. cold, grind, rhyme, night)..."
-              onkeydown="if (event.key === 'Enter') runLookup('rhyme')"
             />
           </div>
           <div class="lookup-actions">
-            <button class="btn btn-pink" type="button" onclick="runLookup('syn')">Synonym</button>
-            <button class="btn" type="button" onclick="runLookup('rhyme')">Rhyme</button>
-            <button class="btn btn-yellow" type="button" onclick="runLookup('near')">Sound Alike</button>
-            <button class="btn btn-lime" type="button" onclick="runLookup('def')">Define</button>
+            <button class="btn btn-pink" id="synBtn" type="button">Synonym</button>
+            <button class="btn" id="rhymeBtn" type="button">Rhyme</button>
+            <button class="btn btn-yellow" id="nearBtn" type="button">Sound Alike</button>
+            <button class="btn btn-lime" id="defBtn" type="button">Define</button>
           </div>
           <div class="filter-row">
             <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-              <input type="checkbox" id="commonWordsFilter" checked onchange="if (lastLookupMode) runLookup(lastLookupMode)" />
+              <input type="checkbox" id="commonWordsFilter" checked />
               Common words only
             </label>
           </div>
@@ -192,7 +188,7 @@
           </div>
 
           <div class="export-area">
-            <button class="btn btn-ghost" type="button" onclick="downloadTxt()">Export .TXT</button>
+            <button class="btn btn-ghost" id="exportTxtBtn" type="button">Export .TXT</button>
           </div>
         </aside>
       </div>

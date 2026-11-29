@@ -94,7 +94,10 @@ function applySnapshot(snap) {
   if (titleInput && typeof parsed.title === "string") {
     titleInput.value = parsed.title;
   }
-  state.sections = Array.isArray(parsed.sections) ? parsed.sections : createVerseHookChorus();
+  state.sections =
+    Array.isArray(parsed.sections) && parsed.sections.length
+      ? parsed.sections
+      : createVerseHookChorus();
   const pad = document.getElementById("trackScratchpad");
   if (pad && typeof parsed.scratchpad === "string") {
     pad.value = parsed.scratchpad;
@@ -591,5 +594,4 @@ function saveRecordedTakeToVault() {
 
 async function deleteSavedTake(id) {
   const db = await openStudioDb();
-  await new Promise((resolve, reject) => {
-    const tx = db.tr
+  await new Promise((

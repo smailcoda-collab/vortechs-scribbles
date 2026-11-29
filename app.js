@@ -38,7 +38,7 @@ function createVerseHookChorus() {
 
 function purgeLegacySessionKeys() {
   try {
-    LEGACY_KEYS.forEach(k => localStorage.removeItem(k));
+    LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
     sessionStorage.clear();
   } catch (_) {}
 }
@@ -58,6 +58,11 @@ let vaultObjectUrls = [];
 let historyStack = [];
 let historyIndex = -1;
 let snapshotDebounceTimer = null;
+
+function getCurrentSongTitle() {
+  const raw = (document.getElementById("songTitleInput")?.value || "").trim();
+  return raw || "Untitled Track";
+}
 
 function captureSnapshot() {
   return JSON.stringify({
@@ -112,8 +117,9 @@ function redoEdit() {
 }
 
 function wrapSelection(prefix, suffix) {
-  const ta = document.querySelector(`.lyrics-textarea[data-sec-id="${activeSectionId}"]`)
-    || document.querySelector(".lyrics-textarea");
+  const ta =
+    document.querySelector(`.lyrics-textarea[data-sec-id="${activeSectionId}"]`) ||
+    document.querySelector(".lyrics-textarea");
   if (!ta) return;
   const start = ta.selectionStart ?? ta.value.length;
   const end = ta.selectionEnd ?? ta.value.length;
@@ -122,7 +128,7 @@ function wrapSelection(prefix, suffix) {
   ta.value = nextVal;
   const secId = ta.getAttribute("data-sec-id");
   if (secId) {
-    const sec = state.sections.find(s => s.id === secId);
+    const sec = state.sections.find((s) => s.id === secId);
     if (sec) sec.text = nextVal;
   }
   ta.focus();
@@ -139,7 +145,8 @@ function updateSpotifyLink(rawVal) {
 
   let finalUrl = DEFAULT_SPOTIFY_URL;
   let labelText = "Spotify: Biggie SMAILS";
-  let statusText = "Defaulting to Spotify search for Biggie SMAILS; paste a direct Spotify URL above to lock it in for this session.";
+  let statusText =
+    "Defaulting to Spotify search for Biggie SMAILS; paste a direct Spotify URL above to lock it in for this session.";
 
   if (trimmed) {
     const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
@@ -167,7 +174,8 @@ function updateSpotifyLink(rawVal) {
 // Uploaded beats/tracks stay in Beat Deck playback rather than being duplicated into saved song snapshots
 function loadAudioFile(file) {
   if (!file) return;
-  const isAudio = file.type.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac|flac|webm)$/i.test(file.name);
+  const isAudio =
+    file.type.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac|flac|webm)$/i.test(file.name);
   const statusName = document.getElementById("audioFileName");
   const player = document.getElementById("beatPlayer");
 
@@ -191,7 +199,7 @@ function loadAudioFile(file) {
   }
 }
 
-(function initAudioDropzone() {
+function initAudioDropzone() {
   const zone = document.getElementById("audioDropzone");
   const fileInput = document.getElementById("audioFileInput");
   const chooseBtn = document.getElementById("chooseAudioBtn");
@@ -261,7 +269,7 @@ function loadAudioFile(file) {
       fileInput.value = "";
     }
   });
-})();
+}
 
 function openStudioDb() {
   return new Promise((resolve, reject) => {
@@ -284,11 +292,6 @@ function openStudioDb() {
   });
 }
 
-function getCurrentSongTitle() {
-  const raw = (document.getElementById("songTitleInput")?.value || "").trim();
-  return raw || "Untitled Track";
-}
-
 async function saveCurrentSongToShelf(overwriteId = null) {
   const statusEl = document.getElementById("saveStatus");
   const title = getCurrentSongTitle();
@@ -305,13 +308,16 @@ async function saveCurrentSongToShelf(overwriteId = null) {
     await new Promise((resolve, reject) => {
       const tx = db.transaction(SONGS_STORE_NAME, "readwrite");
       const store = tx.objectStore(SONGS_STORE_NAME);
-      const req = overwriteId != null ? store.put({ ...payload, id: overwriteId }) : store.add(payload);
+      const req =
+        overwriteId != null ? store.put({ ...payload, id: overwriteId }) : store.add(payload);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
     await renderSavedSongsShelf();
     if (statusEl) {
-      statusEl.textContent = `${overwriteId != null ? "Updated" : "Saved"} song "${title}" to Saved Songs Shelf.`;
+      statusEl.textContent = `${
+        overwriteId != null ? "Updated" : "Saved"
+      } song "${title}" to Saved Songs Shelf.`;
     }
   } catch (_) {
     if (statusEl) statusEl.textContent = "Could not save song to IndexedDB shelf.";
@@ -334,9 +340,10 @@ async function loadSongFromShelf(songId) {
     const titleInput = document.getElementById("songTitleInput");
     if (titleInput) titleInput.value = song.title || "Untitled Track";
 
-    state.sections = Array.isArray(song.sections) && song.sections.length
-      ? JSON.parse(JSON.stringify(song.sections))
-      : createVerseHookChorus();
+    state.sections =
+      Array.isArray(song.sections) && song.sections.length
+        ? JSON.parse(JSON.stringify(song.sections))
+        : createVerseHookChorus();
     activeSectionId = state.sections[0]?.id || "";
 
     const pad = document.getElementById("trackScratchpad");
@@ -344,7 +351,9 @@ async function loadSongFromShelf(songId) {
 
     renderSections();
     pushHistorySnapshot();
-    if (statusEl) statusEl.textContent = `Loaded "${song.title || "Untitled Track"}" from Saved Songs Shelf.`;
+    if (statusEl) {
+      statusEl.textContent = `Loaded "${song.title || "Untitled Track"}" from Saved Songs Shelf.`;
+    }
   } catch (_) {
     if (statusEl) statusEl.textContent = "Could not load song from shelf.";
   }
@@ -363,8 +372,9 @@ async function deleteSongFromShelf(songId) {
 }
 
 async function startNewSong() {
-  const hasBars = state.sections.some(s => (s.text || "").trim().length > 0)
-    || Boolean((document.getElementById("trackScratchpad")?.value || "").trim());
+  const hasBars =
+    state.sections.some((s) => (s.text || "").trim().length > 0) ||
+    Boolean((document.getElementById("trackScratchpad")?.value || "").trim());
   if (hasBars) {
     await saveCurrentSongToShelf();
   }
@@ -408,7 +418,7 @@ async function renderSavedSongsShelf() {
       return;
     }
 
-    songs.forEach(song => {
+    songs.forEach((song) => {
       const row = document.createElement("div");
       row.className = "saved-song-row";
 
@@ -416,7 +426,9 @@ async function renderSavedSongsShelf() {
       info.className = "saved-song-meta";
       info.innerHTML = `
         <strong class="saved-song-title">${escapeHtml(song.title || "Untitled Track")}</strong>
-        <span class="saved-song-sub">${escapeHtml(song.updatedAt || "")} · ${(song.sections || []).length} blocks</span>
+        <span class="saved-song-sub">${escapeHtml(song.updatedAt || "")} · ${
+        (song.sections || []).length
+      } blocks</span>
       `;
 
       const actions = document.createElement("div");
@@ -426,19 +438,19 @@ async function renderSavedSongsShelf() {
       loadBtn.type = "button";
       loadBtn.className = "btn btn-sm";
       loadBtn.textContent = "Load";
-      loadBtn.onclick = () => loadSongFromShelf(song.id);
+      loadBtn.addEventListener("click", () => loadSongFromShelf(song.id));
 
       const overwriteBtn = document.createElement("button");
       overwriteBtn.type = "button";
       overwriteBtn.className = "btn btn-lime btn-sm";
       overwriteBtn.textContent = "Overwrite";
-      overwriteBtn.onclick = () => saveCurrentSongToShelf(song.id);
+      overwriteBtn.addEventListener("click", () => saveCurrentSongToShelf(song.id));
 
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "btn btn-danger btn-sm";
       delBtn.textContent = "Delete";
-      delBtn.onclick = () => deleteSongFromShelf(song.id);
+      delBtn.addEventListener("click", () => deleteSongFromShelf(song.id));
 
       actions.append(loadBtn, overwriteBtn, delBtn);
       row.append(info, actions);
@@ -461,16 +473,19 @@ function ensureVaultContainer() {
   wrap.innerHTML = `
     <div class="vault-header">
       <strong>Saved Recorded Takes (Vault)</strong>
-      <button class="btn btn-danger btn-sm" id="clearVaultTakesBtn" type="button" onclick="clearSavedTakesVault()">Clear Vault</button>
+      <button class="btn btn-danger btn-sm" id="clearVaultTakesBtn" type="button">Clear Vault</button>
     </div>
     <div id="savedTakesList" class="saved-takes-list"></div>
   `;
   host.appendChild(wrap);
+  document
+    .getElementById("clearVaultTakesBtn")
+    ?.addEventListener("click", clearSavedTakesVault);
   return document.getElementById("savedTakesList");
 }
 
 function revokeVaultUrls() {
-  vaultObjectUrls.forEach(u => URL.revokeObjectURL(u));
+  vaultObjectUrls.forEach((u) => URL.revokeObjectURL(u));
   vaultObjectUrls = [];
 }
 
@@ -480,14 +495,17 @@ function renderSavedTakesVault() {
   list.innerHTML = "";
 
   return openStudioDb()
-    .then(db => new Promise((resolve, reject) => {
-      const tx = db.transaction(VAULT_STORE_NAME, "readonly");
-      const store = tx.objectStore(VAULT_STORE_NAME);
-      const req = store.getAll();
-      req.onsuccess = () => resolve((req.result || []).reverse());
-      req.onerror = () => reject(req.error);
-    }))
-    .then(takes => {
+    .then(
+      (db) =>
+        new Promise((resolve, reject) => {
+          const tx = db.transaction(VAULT_STORE_NAME, "readonly");
+          const store = tx.objectStore(VAULT_STORE_NAME);
+          const req = store.getAll();
+          req.onsuccess = () => resolve((req.result || []).reverse());
+          req.onerror = () => reject(req.error);
+        })
+    )
+    .then((takes) => {
       if (!takes.length) {
         list.innerHTML = `<div class="status-note">No saved takes in vault yet. Record a take and click Save Take to Vault.</div>`;
         return;
@@ -504,7 +522,9 @@ function renderSavedTakesVault() {
 
         const top = document.createElement("div");
         top.className = "vault-take-top";
-        top.innerHTML = `<strong>Take #${takes.length - idx}${songTag}</strong><span>${escapeHtml(item.createdAt || "")}</span>`;
+        top.innerHTML = `<strong>Take #${takes.length - idx}${songTag}</strong><span>${escapeHtml(
+          item.createdAt || ""
+        )}</span>`;
 
         const audio = document.createElement("audio");
         audio.controls = true;
@@ -525,7 +545,7 @@ function renderSavedTakesVault() {
         del.type = "button";
         del.className = "btn btn-danger btn-sm";
         del.textContent = "Delete";
-        del.onclick = () => deleteSavedTake(item.id);
+        del.addEventListener("click", () => deleteSavedTake(item.id));
 
         btns.append(dl, del);
         row.append(top, audio, btns);
@@ -545,18 +565,21 @@ function saveRecordedTakeToVault() {
   }
   const songTitle = getCurrentSongTitle();
   return openStudioDb()
-    .then(db => new Promise((resolve, reject) => {
-      const tx = db.transaction(VAULT_STORE_NAME, "readwrite");
-      const store = tx.objectStore(VAULT_STORE_NAME);
-      const req = store.add({
-        blob: lastRecordedBlob,
-        mimeType: lastRecordedBlob.type || "audio/webm",
-        songTitle,
-        createdAt: new Date().toLocaleTimeString()
-      });
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    }))
+    .then(
+      (db) =>
+        new Promise((resolve, reject) => {
+          const tx = db.transaction(VAULT_STORE_NAME, "readwrite");
+          const store = tx.objectStore(VAULT_STORE_NAME);
+          const req = store.add({
+            blob: lastRecordedBlob,
+            mimeType: lastRecordedBlob.type || "audio/webm",
+            songTitle,
+            createdAt: new Date().toLocaleTimeString()
+          });
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        })
+    )
     .then(() => renderSavedTakesVault())
     .then(() => {
       if (micStatus) micStatus.textContent = `Saved take under "${songTitle}" in the vault.`;
@@ -569,15 +592,4 @@ function saveRecordedTakeToVault() {
 async function deleteSavedTake(id) {
   const db = await openStudioDb();
   await new Promise((resolve, reject) => {
-    const tx = db.transaction(VAULT_STORE_NAME, "readwrite");
-    const store = tx.objectStore(VAULT_STORE_NAME);
-    const req = store.delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
-  await renderSavedTakesVault();
-}
-
-async function clearSavedTakesVault() {
-  const db = await openStudioDb();
-  await new Promise((resolve, reject)
+    const tx = db.tr

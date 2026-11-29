@@ -252,6 +252,94 @@ body.visual-flash {
   box-shadow: 6px 6px 0 #050608;
 }
 
+.song-shelf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px;
+  background: #101420;
+  border: 2px solid #2d3756;
+  border-radius: 10px;
+}
+
+.song-shelf-bar label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--spray-yellow);
+}
+
+.song-shelf-bar input[type="text"] {
+  flex: 1;
+  min-width: 180px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 2px solid #353f5c;
+  background: #0d1018;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.saved-songs-panel {
+  margin-bottom: 14px;
+  padding: 10px;
+  background: #0e121d;
+  border: 1px solid #2c3552;
+  border-radius: 10px;
+}
+
+.saved-songs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  color: var(--spray-cyan);
+}
+
+.saved-songs-list,
+.saved-takes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.saved-song-row {
+  background: #141826;
+  border: 1px solid #2d3756;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.saved-song-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.saved-song-title {
+  font-size: 0.86rem;
+  color: var(--spray-yellow);
+}
+
+.saved-song-sub {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.saved-song-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .add-bar {
   display: flex;
   flex-wrap: wrap;
@@ -435,7 +523,7 @@ body.visual-flash {
 
 .rhyme-hit {
   border-radius: 4px;
-  padding: 1px 3px;
+  padding: 0;
   font-weight: 700;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -632,6 +720,47 @@ body.visual-flash {
   font-size: 0.82rem;
   font-weight: 800;
   color: var(--spray-pink);
+}
+
+.vault-container {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #2a324c;
+}
+
+.vault-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 0.86rem;
+  color: var(--spray-cyan);
+}
+
+.vault-take-card {
+  background: #0c0f17;
+  border: 1px solid #2d3756;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vault-take-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.vault-take-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .spotify-box {

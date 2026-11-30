@@ -36,6 +36,16 @@
           rel="noopener noreferrer"
         >SpotSaver Results</a>
       </div>
+
+      <div class="tempo-box">
+        <span class="beat-led" id="beatLed" title="Beat indicator"></span>
+        <span class="measure-badge" id="measureBadge">Measure 1 · Beat 1/4</span>
+        <label for="bpmInput">BPM</label>
+        <input type="number" id="bpmInput" min="50" max="200" value="92" />
+        <button class="btn btn-lime" id="metronomeBtn" type="button">Play Click</button>
+        <button class="btn btn-ghost btn-sm" id="visualFlashBtn" type="button">Visual Flash: Off</button>
+        <button class="btn btn-yellow" id="tapBtn" type="button">Tap Tempo</button>
+      </div>
     </header>
 
     <nav class="nav-tabs" aria-label="Workspace Tabs">
@@ -46,10 +56,19 @@
     <div id="studioView" class="main-grid">
       <section class="panel">
         <div class="song-shelf-bar">
-          <label for="songTitleInput">Track Title:</label>
-          <input type="text" id="songTitleInput" value="Untitled Track" placeholder="Enter track title..." />
-          <button class="btn btn-lime btn-sm" id="saveSongBtn" type="button">Save Track</button>
-          <button class="btn btn-sm" id="newSongBtn" type="button">New Track</button>
+          <label for="songTitleInput">Song Title:</label>
+          <input type="text" id="songTitleInput" value="Untitled Track" placeholder="Enter song title..." />
+          <button class="btn btn-lime btn-sm" id="saveSongBtn" type="button">Save Song</button>
+          <button class="btn btn-sm" id="newSongBtn" type="button">New Song</button>
+        </div>
+
+        <div id="savedSongsPanel" class="saved-songs-panel">
+          <div class="saved-songs-header">
+            <strong>Saved Songs Shelf (Switch or Resume Tracks)</strong>
+          </div>
+          <div id="savedSongsList" class="saved-songs-list">
+            <div class="status-note">No saved songs yet.</div>
+          </div>
         </div>
 
         <div class="add-bar">
@@ -66,58 +85,127 @@
           <button class="btn btn-ghost btn-sm" id="redoBtn" type="button">Redo</button>
           <button class="btn btn-ghost btn-sm" id="boldBtn" type="button">Bold</button>
           <button class="btn btn-ghost btn-sm" id="italicBtn" type="button">Italic</button>
+          <label for="rhymeTargetMode">Rhyme Scan:</label>
+          <select id="rhymeTargetMode">
+            <option value="all">All Words</option>
+            <option value="end">End-of-Line Only</option>
+          </select>
+          <label for="rhymeScopeMode">Scope:</label>
+          <select id="rhymeScopeMode">
+            <option value="section">Per Section</option>
+            <option value="track">Whole Song</option>
+          </select>
+          <label class="inline-check">
+            <input type="checkbox" id="flagRepeatsToggle" />
+            Flag Repeats
+          </label>
         </div>
 
         <div class="sections-list" id="sectionsList"></div>
 
-        <div class="status-note" id="saveStatus">Local IndexedDB active (vortechs_scribbles_split_v1).</div>
+        <div class="scratchpad-box">
+          <label for="trackScratchpad">Track Scratchpad (Alternate Bars &amp; Ideas)</label>
+          <textarea id="trackScratchpad" placeholder="Jot down backup punchlines, flow notes, or alternate hooks here..."></textarea>
+        </div>
+
+        <div class="status-note" id="saveStatus">Vault active in IndexedDB (vortechs_graffiti_vault_db).</div>
       </section>
 
       <div class="side-stack">
         <section class="panel">
-          <h2>Beat Deck &amp; Mic</h2>
+          <h2>Beat Deck, Mic &amp; Spotify</h2>
           <div class="audio-dropzone" id="audioDropzone" role="button" tabindex="0">
-            <p style="margin:0 0 6px;font-size:0.84rem;color:var(--muted);">Click or drag &amp; drop audio files (MP3, WAV, OGG, M4A)</p>
-            <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm" multiple style="display:none;" />
-            <button class="btn btn-sm" id="chooseAudioBtn" type="button">Open Audio File(s)</button>
+            <p>Click here or drag &amp; drop song/beat files (MP3, WAV, OGG, M4A)</p>
+            <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm" multiple class="file-input-hidden" />
+            <button class="btn btn-sm" id="chooseAudioBtn" type="button">Open Song File(s)</button>
           </div>
-          <div class="status-note" id="audioFileName">No track loaded</div>
+          <div class="audio-file-name" id="audioFileName">No song loaded</div>
           <audio class="deck-audio" id="beatPlayer" controls></audio>
           <div class="deck-controls">
             <button class="btn btn-lime btn-sm" id="saveAllTracksBtn" type="button">Save All Uploaded Tracks</button>
             <button class="btn btn-purple btn-sm" id="instrumentalToggleBtn" type="button">Make Instrumental: Off</button>
           </div>
-          <div class="status-note" id="instrumentalStatus">Instrumental vocal-cut EQ off.</div>
-          <div id="savedTracksList" class="saved-takes-list"></div>
+          <div class="status-note" id="instrumentalStatus">Instrumental filter off (full stereo mix).</div>
 
-          <div class="mic-section">
-            <div class="mic-header">
-              <strong style="font-size:0.86rem;color:var(--spray-pink);">Mic Recorder</strong>
-              <span id="micTimer" class="mic-timer">00:00</span>
+          <div class="saved-tracks-box">
+            <div class="vault-header">
+              <strong>Saved Uploaded Tracks</strong>
+              <button class="btn btn-danger btn-sm" id="clearSavedTracksBtn" type="button">Clear Tracks</button>
+            </div>
+            <div id="savedTracksList" class="saved-takes-list">
+              <div class="status-note">No saved uploaded tracks yet.</div>
+            </div>
+          </div>
+
+          <div class="mic-box">
+            <div class="mic-header-row">
+              <strong class="mic-title">Mic Recorder (Hear Yourself Rap)</strong>
+              <span class="mic-timer" id="micTimer">00:00</span>
             </div>
             <div class="mic-controls">
               <button class="btn btn-pink btn-sm" id="recordMicBtn" type="button">Record Mic</button>
-              <button class="btn btn-ghost btn-sm" id="stopMicBtn" type="button" disabled>Stop Take</button>
-              <button class="btn btn-lime btn-sm" id="saveTakeVaultBtn" type="button">Save Take</button>
+              <button class="btn btn-ghost btn-sm" id="stopMicBtn" type="button" disabled>Stop &amp; Load Take</button>
+              <button class="btn btn-lime btn-sm" id="saveTakeVaultBtn" type="button">Save Take to Vault</button>
+              <button class="btn btn-ghost btn-sm" id="clearTakeResetBtn" type="button">Clear / Reset Take</button>
             </div>
             <div class="status-note" id="micStatus">Ready to record.</div>
             <audio class="deck-audio" id="micPlayback" controls></audio>
-            <div id="savedTakesList" class="saved-takes-list"></div>
+
+            <div id="vaultContainer" class="vault-container">
+              <div class="vault-header">
+                <strong>Saved Recorded Takes (Vault)</strong>
+                <button class="btn btn-danger btn-sm" id="clearVaultTakesBtn" type="button">Clear Vault</button>
+              </div>
+              <div id="savedTakesList" class="saved-takes-list"></div>
+            </div>
+          </div>
+
+          <div class="spotify-box">
+            <div class="spotify-head-row">
+              <strong class="spotify-title">Biggie SMAILS Spotify Link</strong>
+              <div class="spotify-quick-links">
+                <a
+                  class="spotify-link-btn btn-compact-link"
+                  id="spotifyCardLink"
+                  href="https://open.spotify.com/search/BiggieSmails"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Open on Spotify</a>
+                <a
+                  class="custom-link-btn btn-compact-link"
+                  id="spotsaverCardLink"
+                  href="https://spotsaver.net/results/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >SpotSaver Results</a>
+              </div>
+            </div>
+            <div class="spotify-row">
+              <input type="text" id="spotifyUrlInput" placeholder="Paste direct open.spotify.com/artist/... link" />
+            </div>
+            <div class="status-note" id="spotifyLinkStatus">Defaulting to Spotify search for Biggie SMAILS.</div>
           </div>
         </section>
 
-        <aside class="panel">
-          <h2>Rhyme &amp; Synonym Lab</h2>
+        <aside class="panel word-lab">
+          <h2>Rhyme, Synonym &amp; Definition Lab</h2>
           <div class="lookup-row">
-            <input type="text" id="wordInput" placeholder="Type a word (cold, grind, night)..." />
+            <input type="text" id="wordInput" placeholder="Type a word (e.g. cold, grind, rhyme, night)..." />
           </div>
           <div class="lookup-actions">
             <button class="btn btn-pink" id="synBtn" type="button">Synonym</button>
             <button class="btn" id="rhymeBtn" type="button">Rhyme</button>
             <button class="btn btn-yellow" id="nearBtn" type="button">Sound Alike</button>
+            <button class="btn btn-lime" id="defBtn" type="button">Define</button>
+          </div>
+          <div class="filter-row">
+            <label class="inline-check">
+              <input type="checkbox" id="commonWordsFilter" checked />
+              Common words only
+            </label>
           </div>
           <div class="results-box" id="resultsBox">
-            <div class="status-note">Look up rhymes, synonyms, or sound-alikes.</div>
+            <div class="status-note">Type a word and hit Synonym, Rhyme, Sound Alike, or Define.</div>
           </div>
           <div class="export-area">
             <button class="btn btn-ghost" id="exportTxtBtn" type="button">Export .TXT</button>
@@ -145,7 +233,7 @@
             <div id="profileStatsLine" class="status-note">Juice: 0 · Following: 0 · Followers: 0</div>
 
             <div class="roster-block">
-              <strong style="font-size:0.84rem;color:var(--spray-yellow);">Emcees &amp; Follow Roster</strong>
+              <strong class="roster-title">Emcees &amp; Follow Roster</strong>
               <div id="emceeRosterList" class="saved-takes-list"></div>
             </div>
           </div>
@@ -153,7 +241,7 @@
           <div class="panel">
             <h2>Weekly Tally: Top 3 Lyrics &amp; Winning Track</h2>
             <div class="weekly-controls">
-              <label for="weekFilterSelect" style="font-size:0.8rem;color:var(--muted);">Week:</label>
+              <label for="weekFilterSelect" class="week-label">Week:</label>
               <select id="weekFilterSelect"></select>
               <button class="btn btn-purple btn-sm" id="awardWeeklyJuiceBtn" type="button">Apply Weekly Winner Juice</button>
             </div>
@@ -161,7 +249,7 @@
               <div class="status-note">No weekly track winner yet.</div>
             </div>
             <div class="top-three-block">
-              <strong style="font-size:0.84rem;color:var(--spray-lime);">Top 3 Lyrics This Week</strong>
+              <strong class="top-three-title">Top 3 Lyrics This Week</strong>
               <div id="topThreeLyricsList" class="top-list"></div>
             </div>
             <div class="status-note" id="weeklyTallyStatus">Scoring: +5 post, +2 rate, +25 weekly Top 3 / winner bonus.</div>
